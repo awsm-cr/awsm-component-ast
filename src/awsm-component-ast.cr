@@ -56,5 +56,17 @@ require "./awsm/component/component_ast"
 # - Memory management (allocation via realloc)
 #
 # See `Awsm::Component::CanonicalABI` (`awsm-component-runtime`) for the implementation.
+#
+# ## Example
+#
+# ```
+# require "awsm-component-ast"
+#
+# component = Awsm::Component::ComponentAST::Component.new
+# component.imports << Awsm::Component::ComponentAST::Import.new(
+#   "logger",
+#   Awsm::Component::ComponentAST::ImportFunc.new(0_u32)
+# )
+# ```
 module Awsm::Component
 end
