@@ -37,13 +37,13 @@ describe Awsm::Component::Types do
   it "substitutes resources and visits them" do
     from, to = T::ResourceType.new("from"), T::ResourceType.new("to")
     type = T::RecordType.new([T::Field.new("a", T::ListType.new(T::OwnType.new(from))), T::Field.new("b", T::StreamType.new(T::BorrowType.new(from)))])
-    replaced = type.substitute { |resource| resource.same?(from) ? to : resource }
+    replaced = type.substitute(T::Substitution.new { |resource| resource == from ? to : resource })
     seen = [] of T::ResourceType
     replaced.each_resource { |resource| seen << resource }
     seen.should eq([to, to])
     replaced.traits.should eq(T::Traits::Own | T::Traits::Borrow | T::Traits::Async | T::Traits::Pointer)
     func = T::FuncType.new([T::Field.new("x", type)], type)
-    func.substitute { |resource| resource.same?(from) ? to : resource }.should eq(T::FuncType.new([T::Field.new("x", replaced)], replaced))
+    func.substitute(T::Substitution.new { |resource| resource == from ? to : resource }).should eq(T::FuncType.new([T::Field.new("x", replaced)], replaced))
   end
 
   it "resolves syntax against an index space" do

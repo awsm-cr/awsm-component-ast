@@ -1,10 +1,10 @@
-# The syntax tree of component binaries. It mirrors the binary format's grammar
-# one to one: types refer to other types by index, exactly as decoded. See
-# `Awsm::Component::Types` for resolved types.
+# The syntax tree of components: a direct image of the binary format, in which
+# definitions refer to each other by index.
 module Awsm::Component::AST
 end
 
-require "./ast/core"
-require "./ast/component"
 require "./ast/types"
+require "./ast/core"
 require "./ast/canon"
+require "./ast/component"
+require "./ast/literal"

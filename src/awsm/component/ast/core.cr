@@ -51,9 +51,8 @@ module Awsm::Component::AST
   # An outer alias to a core type, relative to the enclosing scopes.
   record CoreTypeAlias, count : UInt32, index : UInt32
 
-  # A group of (possibly mutually recursive) core types. `explicit` records
-  # whether the binary spelled out the group.
-  record CoreRecGroup, types : Array(::Awsm::Types::SubType), explicit : Bool = false
+  # A group of possibly mutually recursive core types.
+  record CoreRecGroup, types : Array(::Awsm::Types::SubType)
 
   alias CoreModuleDecl = CoreImportDecl | CoreExportDecl | CoreTypeAlias | CoreRecGroup
 

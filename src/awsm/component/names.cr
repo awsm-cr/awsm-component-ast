@@ -48,6 +48,11 @@ module Awsm::Component
         Set
       end
 
+      # Whether the name says anything about what it names.
+      def annotated? : Bool
+        !(kind.function? && accessor.none?)
+      end
+
       # Form under which names must be unique within their scope.
       def canonical : String
         resource = @resource.try(&.delete('-').downcase)
@@ -122,6 +127,23 @@ module Awsm::Component
       return nil if namespaces.size != 2 || !namespaces.all? { |part| words?(part) }
       return nil unless label?(projection)
       InterfaceName.new(text, path, at.empty? ? nil : version)
+    end
+
+    # The value for the newest semver-compatible version of an interface name.
+    def self.find_compatible(definitions : Hash(String, T), name : String) : T? forall T
+      wanted = parse(name).as?(InterfaceName)
+      return nil unless wanted && wanted.version
+      best = nil
+      best_version = nil
+      definitions.each do |candidate_name, definition|
+        candidate = parse(candidate_name).as?(InterfaceName)
+        next unless candidate && candidate.version && candidate.key == wanted.key
+        version = candidate.version.try { |text| Semver.parse(text) }
+        next if best && version && (current = best_version) && version <= current
+        best = definition
+        best_version = version
+      end
+      best
     end
   end
 end

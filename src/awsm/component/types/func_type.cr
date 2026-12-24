@@ -24,10 +24,17 @@ module Awsm::Component::Types
       @params.reduce(result) { |traits, param| traits | param.type.traits }
     end
 
-    # Replaces every resource type for which the block returns another one.
-    def substitute(&block : ResourceType -> ResourceType) : FuncType
-      return self unless traits.own? || traits.borrow?
-      FuncType.new(@params.map { |param| Field.new(param.name, param.type.substitute(block)) }, @result.try(&.substitute(block)), @async)
+    # Replaces resource types throughout.
+    def substitute(resources : Substitution) : FuncType
+      return self unless resources.affects?(traits)
+      FuncType.new(@params.map { |param| Field.new(param.name, param.type.substitute(resources)) }, @result.try(&.substitute(resources)), @async)
+    end
+
+    # Number of nodes in the expanded type.
+    def weight : Int32
+      total = @params.sum(0_i64, &.type.weight) + (@result.try(&.weight) || 0)
+      Types.check_weight(total)
+      total.to_i32
     end
 
     def ==(other : FuncType) : Bool

@@ -3,8 +3,17 @@ module Awsm::Component::Types
   record Field, name : String, type : ValueType
   record Case, name : String, type : ValueType?
 
+  # A value type that needs a name to be used across component boundaries.
+  module Nominal
+  end
+
   class RecordType < ValueType
+    include Nominal
+
     getter fields : Array(Field)
+
+    # The field names, in order.
+    getter names : Array(String) { @fields.map(&.name) }
 
     def initialize(@fields : Array(Field))
       raise ::Awsm::Error::ValidationError.new("record type must have at least one field") if @fields.empty?
@@ -32,6 +41,8 @@ module Awsm::Component::Types
   end
 
   class VariantType < ValueType
+    include Nominal
+
     getter cases : Array(Case)
 
     def initialize(@cases : Array(Case))
@@ -64,6 +75,8 @@ module Awsm::Component::Types
 
   # A variant whose cases are distinguishable by the type of their payload.
   class UnionType < ValueType
+    include Nominal
+
     getter cases : Array(Field)
 
     def initialize(@cases : Array(Field))
@@ -177,6 +190,8 @@ module Awsm::Component::Types
   end
 
   class FlagsType < ValueType
+    include Nominal
+
     MAX_FLAGS = 32
 
     getter labels : Array(String)
@@ -206,6 +221,8 @@ module Awsm::Component::Types
   end
 
   class EnumType < ValueType
+    include Nominal
+
     getter labels : Array(String)
 
     def initialize(@labels : Array(String))
@@ -307,12 +324,12 @@ module Awsm::Component::Types
     end
 
     protected def map_children(resources) : ValueType
-      replacement = resources.call(@resource)
+      replacement = resources.resource(@resource)
       replacement.same?(@resource) ? self : self.class.new(replacement)
     end
 
     def ==(other : ValueType) : Bool
-      other.class == self.class && other.as(HandleType).resource.same?(@resource)
+      other.is_a?(HandleType) && other.class == self.class && other.resource == @resource
     end
   end
 
@@ -354,7 +371,7 @@ module Awsm::Component::Types
 
     def ==(other : ValueType) : Bool
       return true if same?(other)
-      other.class == self.class && other.weight == weight && other.as(AsyncType).element == @element
+      other.is_a?(AsyncType) && other.class == self.class && other.weight == weight && other.element == @element
     end
 
     private def describe(io : IO, name : String) : Nil

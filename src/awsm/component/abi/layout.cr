@@ -1,0 +1,229 @@
+module Awsm::Component::Abi
+  MAX_FLAT_PARAMS       = 16
+  MAX_FLAT_ASYNC_PARAMS =  4
+  MAX_FLAT_RESULTS      =  1
+
+  # Rounds up to a multiple of `align`, which is a power of two.
+  #
+  # :nodoc:
+  def self.align_to(value : UInt64, align : UInt32) : UInt64
+    (value + align - 1) & ~(align.to_u64 - 1)
+  end
+
+  # Whether elements of this type may be copied within one instance.
+  #
+  # :nodoc:
+  def self.none_or_number?(type : Types::ValueType?) : Bool
+    return true unless type
+    kind = type.as?(Types::PrimitiveType).try(&.kind)
+    !(kind.nil? || kind.bool? || kind.char? || kind.string? || kind.error_context?)
+  end
+
+  # How values of a type are laid out in memory and as core values.
+  #
+  # Layouts form the same graph as the types they describe, with specialized
+  # types reduced to records and variants.
+  #
+  # :nodoc:
+  class Layout
+    # Element sizes at or above this are rejected by validation.
+    MAX_SIZE = 1_u64 << 28
+
+    enum Form
+      Scalar
+      String
+      List
+      FixedList
+      Record
+      Variant
+      Flags
+      Own
+      Borrow
+      # A borrow passed to the component implementing the resource.
+      Representation
+      Stream
+      Future
+      ErrorContext
+    end
+
+    getter type : Types::ValueType
+    getter form : Form
+    getter size : UInt32
+    getter align : UInt32
+
+    # Number of core values, which may be too large to enumerate.
+    getter flat_count : Int64
+
+    # The core types, or nil when there are more than `MAX_FLAT_PARAMS`.
+    getter flat : Array(::Awsm::Types::ValueType)?
+
+    # Record fields, variant payloads (nil without payload) or list elements.
+    getter children : Array(Layout?)
+
+    # Offset of each record field.
+    getter offsets : Array(UInt32)
+
+    # Size of a variant's discriminant and offset of its payload.
+    getter discriminant_size : UInt32
+    getter payload_offset : UInt32
+
+    def initialize(@type, @form, size : UInt64, @align, @flat_count, @flat, @children = [] of Layout?, @offsets = [] of UInt32, @discriminant_size = 0_u32, @payload_offset = 0_u32)
+      raise ::Awsm::Error::ValidationError.new("values exceed the size of a 32-bit memory") if size > UInt32::MAX
+      @size = size.to_u32
+    end
+
+    def child(index : Int) : Layout
+      @children[index].not_nil!
+    end
+
+    # Computes layouts for one pointer width and one side of a call.
+    #
+    # `implementer`, when given, answers whether borrows of a resource are passed
+    # as representations, which happens when lowering into its implementer.
+    class Compiler
+      alias Core = ::Awsm::Types::ValueType
+
+      @pointer : Core
+
+      def initialize(wide : Bool, @implementer : (Types::ResourceType -> Bool)? = nil)
+        @pointer = wide ? Core::I64 : Core::I32
+        @pointer_size = wide ? 8_u32 : 4_u32
+        @layouts = {} of Types::ValueType => Layout
+        @layouts.compare_by_identity
+      end
+
+      # The layout of a type. Raises `Awsm::Error::ValidationError` if its values
+      # are too large to be allowed.
+      def compile(type : Types::ValueType) : Layout
+        @layouts[type] ||= begin
+          layout = build(type)
+          raise ::Awsm::Error::ValidationError.new("type exceeds maximum byte size of #{MAX_SIZE - 1}") if layout.size >= MAX_SIZE
+          layout
+        end
+      end
+
+      # The layout of parameters passed in memory or of map entries, which as a
+      # whole can be larger than any one type.
+      def compile_params(types : Array(Types::ValueType)) : Layout
+        record(Types::TupleType.new(types), types)
+      end
+
+      private def build(type : Types::ValueType) : Layout
+        case type
+        when Types::PrimitiveType then primitive(type)
+        when Types::RecordType    then record(type, type.fields.map(&.type))
+        when Types::TupleType     then record(type, type.types)
+        when Types::VariantType   then variant(type, type.cases.map(&.type))
+        when Types::UnionType     then variant(type, type.cases.map(&.type.as(Types::ValueType?)))
+        when Types::EnumType      then variant(type, Array(Types::ValueType?).new(type.labels.size, nil))
+        when Types::OptionType    then variant(type, [nil, type.type] of Types::ValueType?)
+        when Types::ResultType    then variant(type, [type.ok, type.error] of Types::ValueType?)
+        when Types::FlagsType     then flags(type)
+        when Types::MapType       then pointer_pair(type, :list, [compile_params([type.key, type.value])] of Layout?)
+        when Types::ListType      then list(type, type.element, type.length)
+        when Types::OwnType       then handle(type, :own)
+        when Types::BorrowType    then borrow(type)
+        when Types::StreamType    then handle(type, :stream)
+        when Types::FutureType    then handle(type, :future)
+        else                           raise ::Awsm::Error::ValidationError.new("type #{type} has no layout")
+        end
+      end
+
+      private def simple(type, form : Form, size : UInt32, core : Core) : Layout
+        Layout.new(type, form, size.to_u64, size, 1_i64, [core])
+      end
+
+      private def handle(type, form : Form) : Layout
+        simple(type, form, 4_u32, Core::I32)
+      end
+
+      private def pointer_pair(type, form : Form, children = [] of Layout?) : Layout
+        Layout.new(type, form, 2_u64 * @pointer_size, @pointer_size, 2_i64, [@pointer, @pointer], children)
+      end
+
+      private def primitive(type : Types::PrimitiveType) : Layout
+        case type.kind
+        in .bool?, .s8?, .u8?   then simple(type, :scalar, 1_u32, Core::I32)
+        in .s16?, .u16?         then simple(type, :scalar, 2_u32, Core::I32)
+        in .s32?, .u32?, .char? then simple(type, :scalar, 4_u32, Core::I32)
+        in .s64?, .u64?         then simple(type, :scalar, 8_u32, Core::I64)
+        in .f32?                then simple(type, :scalar, 4_u32, Core::F32)
+        in .f64?                then simple(type, :scalar, 8_u32, Core::F64)
+        in .error_context?      then simple(type, :error_context, 4_u32, Core::I32)
+        in .string?             then pointer_pair(type, :string)
+        end
+      end
+
+      private def borrow(type : Types::BorrowType) : Layout
+        return handle(type, :borrow) unless @implementer.try(&.call(type.resource))
+        rep = type.resource.rep
+        simple(type, :representation, rep.i64? ? 8_u32 : 4_u32, rep)
+      end
+
+      private def flags(type : Types::FlagsType) : Layout
+        count = type.labels.size
+        size = count <= 8 ? 1_u32 : count <= 16 ? 2_u32 : 4_u32
+        simple(type, :flags, size, Core::I32)
+      end
+
+      private def list(type, element : Types::ValueType, length : UInt32?) : Layout
+        child = compile(element)
+        return pointer_pair(type, :list, [child] of Layout?) unless length
+        flat_count = child.flat_count &* length
+        flat_count = Int64::MAX // 4 if flat_count < 0 || (child.flat_count > 0 && flat_count // length != child.flat_count)
+        flat = nil
+        if flat_count <= MAX_FLAT_PARAMS && (types = child.flat)
+          flat = Array(Core).new(flat_count) { |i| types[i % types.size] }
+        end
+        Layout.new(type, :fixed_list, child.size.to_u64 * length, child.align, flat_count, flat, [child] of Layout?)
+      end
+
+      private def record(type, fields : Array(Types::ValueType)) : Layout
+        size = 0_u64
+        align = 1_u32
+        flat_count = 0_i64
+        flat = [] of Core
+        children = [] of Layout?
+        offsets = [] of UInt32
+        fields.each do |field|
+          child = compile(field)
+          size = Abi.align_to(size, child.align)
+          raise ::Awsm::Error::ValidationError.new("values exceed the size of a 32-bit memory") if size > UInt32::MAX
+          offsets << size.to_u32
+          size += child.size
+          align = Math.max(align, child.align)
+          flat_count = Math.min(flat_count + child.flat_count, Int64::MAX // 4)
+          child.flat.try { |types| flat.concat(types) } if flat_count <= MAX_FLAT_PARAMS
+          children << child
+        end
+        Layout.new(type, :record, Abi.align_to(size, align), align, flat_count, flat_count <= MAX_FLAT_PARAMS ? flat : nil, children, offsets)
+      end
+
+      private def variant(type, payloads : Array(Types::ValueType?)) : Layout
+        discriminant = payloads.size <= 0x100 ? 1_u32 : payloads.size <= 0x1_0000 ? 2_u32 : 4_u32
+        children = payloads.map { |payload| payload.try { |t| compile(t) } }
+        payload_align = children.max_of { |child| child.try(&.align) || 1_u32 }
+        payload_size = children.max_of { |child| child.try(&.size) || 0_u32 }
+        align = Math.max(discriminant, payload_align)
+        offset = Abi.align_to(discriminant.to_u64, payload_align)
+        flat_count = 1_i64 + children.max_of { |child| child.try(&.flat_count) || 0_i64 }
+        Layout.new(type, :variant, Abi.align_to(offset + payload_size, align), align, flat_count,
+          flat_count <= MAX_FLAT_PARAMS ? join(children) : nil, children, [] of UInt32, discriminant, offset.to_u32)
+      end
+
+      private def join(children : Array(Layout?)) : Array(Core)
+        flat = [Core::I32]
+        children.each do |child|
+          child.try(&.flat).try &.each_with_index(1) do |core, i|
+            if have = flat[i]?
+              flat[i] = have == core ? core : {have, core}.all? { |t| t.i32? || t.f32? } ? Core::I32 : Core::I64
+            else
+              flat << core
+            end
+          end
+        end
+        flat
+      end
+    end
+  end
+end

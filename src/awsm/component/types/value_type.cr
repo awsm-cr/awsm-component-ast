@@ -1,6 +1,6 @@
 module Awsm::Component::Types
-  # Nominal identity of a resource. Two resource types are equal only when they
-  # are the same object.
+  # Nominal identity of a resource. Two resource types are equal only when one is
+  # the other, possibly under a new name.
   class ResourceType
     # Name used in error messages.
     getter name : String
@@ -8,7 +8,31 @@ module Awsm::Component::Types
     # Core type of the representation, `i32` unless the resource says otherwise.
     getter rep : ::Awsm::Types::ValueType
 
+    @original : ResourceType?
+
     def initialize(@name : String = "resource", @rep : ::Awsm::Types::ValueType = ::Awsm::Types::ValueType::I32)
+    end
+
+    # The same resource under a new name, as introduced by exporting it.
+    def renamed(name : String) : ResourceType
+      copy = ResourceType.new(name, @rep)
+      copy.original = original
+      copy
+    end
+
+    protected setter original
+
+    # The resource type that this one is a name for.
+    protected def original : ResourceType
+      @original || self
+    end
+
+    def ==(other : ResourceType) : Bool
+      original.same?(other.original)
+    end
+
+    def hash(hasher)
+      original.object_id.hash(hasher)
     end
 
     def to_s(io : IO) : Nil
@@ -50,11 +74,24 @@ module Awsm::Component::Types
 
     getter traits : Traits = Traits::None
 
+    # The type that this type became another name for when it was imported or
+    # exported, if any.
+    getter alias_of : ValueType?
+
+    # An equal type that is told apart by identity, for use under a new name.
+    def renamed : ValueType
+      copy = dup
+      copy.alias_of = self
+      copy
+    end
+
+    protected setter alias_of
+
     # Calls the block for each directly nested type.
     abstract def each_child(& : ValueType ->) : Nil
 
     # Rebuilds this type with each directly nested type replaced.
-    protected abstract def map_children(resources : ResourceType -> ResourceType) : ValueType
+    protected abstract def map_children(resources : Substitution) : ValueType
 
     # Structural equality, except that resources compare by identity.
     abstract def ==(other : ValueType) : Bool
@@ -80,15 +117,16 @@ module Awsm::Component::Types
       @traits = traits
     end
 
-    # Replaces every resource type for which the block returns another one.
-    def substitute(resources : ResourceType -> ResourceType) : ValueType
-      return self unless traits.own? || traits.borrow?
-      map_children(resources)
-    end
-
-    # :ditto:
-    def substitute(&block : ResourceType -> ResourceType) : ValueType
-      substitute(block)
+    # Replaces resource types throughout.
+    def substitute(resources : Substitution) : ValueType
+      return self unless resources.affects?(traits)
+      resources.value_type(self) do
+        rebuilt = map_children(resources)
+        next rebuilt unless original = @alias_of
+        rebuilt = rebuilt.dup if rebuilt.same?(self)
+        rebuilt.alias_of = original.substitute(resources)
+        rebuilt
+      end
     end
 
     # Calls the block for each resource type reachable from this type.
