@@ -1,6 +1,10 @@
 require "awsm-ast"
 require "./awsm/component/types"
 require "./awsm/component/component_ast"
+require "./awsm/component/ast"
+require "./awsm/component/type_system"
+require "./awsm/component/semver"
+require "./awsm/component/names"
 
 # WebAssembly Component Model implementation for Crystal.
 #
