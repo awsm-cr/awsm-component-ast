@@ -34,6 +34,12 @@ describe Awsm::Component::Types do
     end
   end
 
+  it "does not count pointers behind streams and futures" do
+    T::StreamType.new(T::STRING).traits.should eq(T::Traits::Async)
+    T::FutureType.new(T::ResultType.new(nil, T::STRING)).traits.should eq(T::Traits::Async)
+    T::TupleType.new([T::StreamType.new(T::STRING), T::STRING]).traits.should eq(T::Traits::Async | T::Traits::Pointer)
+  end
+
   it "substitutes resources and visits them" do
     from, to = T::ResourceType.new("from"), T::ResourceType.new("to")
     type = T::RecordType.new([T::Field.new("a", T::ListType.new(T::OwnType.new(from))), T::Field.new("b", T::StreamType.new(T::BorrowType.new(from)))])

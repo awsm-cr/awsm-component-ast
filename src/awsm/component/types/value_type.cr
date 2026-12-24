@@ -51,7 +51,8 @@ module Awsm::Component::Types
     Async
     # Contains an `error-context`.
     ErrorContext
-    # Contains a string, or a list or map of unbounded length.
+    # Contains a string, or a list or map of unbounded length, other than as
+    # elements of a `stream` or `future`.
     Pointer
     # Contains a handle to a resource whose representation is not `i32`.
     WideRep
@@ -101,14 +102,16 @@ module Awsm::Component::Types
       return false unless {{ other }}.is_a?({{ type }}) && weight == {{ other }}.weight
     end
 
-    private def summarize(own : Traits = Traits::None) : Nil
+    # Derives the summary from the nested types, whose *hidden* traits do not
+    # apply to this type.
+    private def summarize(own : Traits = Traits::None, hidden : Traits = Traits::None) : Nil
       weight = 1_i64
       depth = 0
       traits = own
       each_child do |child|
         weight += child.weight
         depth = Math.max(depth, child.depth)
-        traits |= child.traits
+        traits |= child.traits & ~hidden
       end
       raise ::Awsm::Error::ValidationError.new("effective type size exceeds the limit of #{MAX_WEIGHT}") if weight > MAX_WEIGHT
       raise ::Awsm::Error::ValidationError.new("type nesting is too deep") if depth >= MAX_DEPTH

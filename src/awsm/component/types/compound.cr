@@ -358,7 +358,8 @@ module Awsm::Component::Types
     getter element : ValueType?
 
     def initialize(@element : ValueType? = nil)
-      summarize(Traits::Async)
+      # Such a value is an index, whatever the elements are.
+      summarize(Traits::Async, hidden: Traits::Pointer)
     end
 
     def each_child(& : ValueType ->) : Nil
