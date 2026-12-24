@@ -1,5 +1,8 @@
 # awsm-component-ast
 
+> [!WARNING]
+> **Experimental.** It does **not** yet handle real Component Model binaries or run components end to end. It is being rebuilt against the official test corpus.
+
 [![CI](https://github.com/awsm-cr/awsm-component-ast/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-component-ast/actions/workflows/ci.yml)
 
 Shared Abstract Syntax Tree and type hierarchy for the **WebAssembly Component Model** in pure Crystal.
