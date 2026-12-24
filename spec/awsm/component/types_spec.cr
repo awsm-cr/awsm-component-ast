@@ -71,4 +71,21 @@ private class TypeSpace
   def resource_type_at(index : UInt32) : T::ResourceType
     raise Awsm::Error::InvalidTypeIndex.new(index)
   end
+
+  it "keeps other names of a replaced resource apart" do
+    file = T::ResourceType.new("file")
+    other = file.renamed("other")
+    other.alias_of.should be(file)
+    type = T::InstanceType.new({
+      "file"  => T::TypeEntity.new(file).as(T::Entity),
+      "other" => T::TypeEntity.new(other).as(T::Entity),
+    }, export_names: {"file" => Awsm::Component::AST::ExternName.new("file", external_id: "x")})
+    replacement = T::ResourceType.new("new")
+    result = type.substitute(T::Substitution.new(keep_aliases: true) { |resource| resource == file ? replacement : resource })
+    result.exports["file"].as(T::TypeEntity).type.should be(replacement)
+    renamed = result.exports["other"].as(T::TypeEntity).type.as(T::ResourceType)
+    renamed.should eq(replacement)
+    renamed.alias_of.should be(replacement)
+    result.export_names["file"].external_id.should eq("x")
+  end
 end

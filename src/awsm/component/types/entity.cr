@@ -3,19 +3,36 @@ module Awsm::Component::Types
   # object, so types that were shared stay shared.
   class Substitution
     # The block returns the replacement for a resource type, or the type itself.
-    def self.new(&block : ResourceType -> ResourceType) : self
-      new({} of ValueType => ValueType, block)
+    #
+    # With `keep_aliases` it is only asked for original resource types, and what
+    # was another name for one becomes another name for its replacement.
+    def self.new(*, keep_aliases : Bool = false, &block : ResourceType -> ResourceType) : self
+      new({} of ValueType => ValueType, block, keep_aliases: keep_aliases)
     end
 
     # `value_types`, which compares by identity, gives replacements for value
     # types; this is how named types keep their names.
-    def initialize(value_types : Hash(ValueType, ValueType), @resources : ResourceType -> ResourceType)
+    def initialize(value_types : Hash(ValueType, ValueType), @resources : ResourceType -> ResourceType, *, @keep_aliases : Bool = false)
       @everything = !value_types.empty?
       @value_types = value_types.dup.compare_by_identity
+      @renamed = {} of ResourceType => ResourceType
+      @renamed.compare_by_identity
     end
 
     def resource(type : ResourceType) : ResourceType
-      @resources.call(type)
+      return @resources.call(type) unless @keep_aliases
+      names = [] of ResourceType
+      while (source = type.alias_of) && !@renamed.has_key?(type)
+        names << type
+        type = source
+      end
+      replacement = @renamed[type]? || @resources.call(type)
+      names.reverse_each do |name|
+        replacement = replacement.same?(type) ? name : replacement.renamed(name.name)
+        @renamed[name] = replacement
+        type = name
+      end
+      replacement
     end
 
     # :nodoc:
@@ -99,10 +116,13 @@ module Awsm::Component::Types
     # Resource types that are fresh in every instance of this type.
     getter defined_resources : Array(ResourceType)
 
+    # The full names of the exports that have attributes.
+    getter export_names : Hash(String, AST::ExternName)
+
     # Number of nodes in the expanded type.
     getter weight : Int32
 
-    def initialize(@exports = {} of String => Entity, @defined_resources = [] of ResourceType)
+    def initialize(@exports = {} of String => Entity, @defined_resources = [] of ResourceType, @export_names = {} of String => AST::ExternName)
       @weight = Types.weigh(@exports.each_value)
     end
 
@@ -113,7 +133,7 @@ module Awsm::Component::Types
 
     # Replaces resource types throughout.
     def substitute(resources : Substitution) : InstanceType
-      InstanceType.new(@exports.transform_values { |entity| Types.substitute(entity, resources) }, @defined_resources.map { |type| resources.resource(type) })
+      InstanceType.new(@exports.transform_values { |entity| Types.substitute(entity, resources) }, @defined_resources.map { |type| resources.resource(type) }, @export_names)
     end
   end
 
@@ -128,10 +148,17 @@ module Awsm::Component::Types
     # Resource types that are fresh for every instantiation.
     getter defined_resources : Array(ResourceType)
 
+    # The full names of the imports that have attributes.
+    getter import_names : Hash(String, AST::ExternName)
+
+    # The full names of the exports that have attributes.
+    getter export_names : Hash(String, AST::ExternName)
+
     # Number of nodes in the expanded type.
     getter weight : Int32
 
-    def initialize(@imports = {} of String => Entity, @exports = {} of String => Entity, @imported_resources = [] of ResourceType, @defined_resources = [] of ResourceType)
+    def initialize(@imports = {} of String => Entity, @exports = {} of String => Entity, @imported_resources = [] of ResourceType, @defined_resources = [] of ResourceType,
+                   @import_names = {} of String => AST::ExternName, @export_names = {} of String => AST::ExternName)
       @weight = Types.weigh(@imports.each_value) + Types.weigh(@exports.each_value)
       Types.check_weight(@weight)
     end
@@ -147,7 +174,7 @@ module Awsm::Component::Types
       ComponentType.new(
         @imports.transform_values { |entity| Types.substitute(entity, resources) },
         @exports.transform_values { |entity| Types.substitute(entity, resources) },
-        @imported_resources, @defined_resources)
+        @imported_resources, @defined_resources, @import_names, @export_names)
     end
   end
 

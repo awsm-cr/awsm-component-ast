@@ -8,6 +8,10 @@ module Awsm::Component::Types
     # Core type of the representation, `i32` unless the resource says otherwise.
     getter rep : ::Awsm::Types::ValueType
 
+    # The resource type that this type became another name for when it was
+    # imported or exported, if any.
+    getter alias_of : ResourceType?
+
     @original : ResourceType?
 
     def initialize(@name : String = "resource", @rep : ::Awsm::Types::ValueType = ::Awsm::Types::ValueType::I32)
@@ -17,10 +21,11 @@ module Awsm::Component::Types
     def renamed(name : String) : ResourceType
       copy = ResourceType.new(name, @rep)
       copy.original = original
+      copy.alias_of = self
       copy
     end
 
-    protected setter original
+    protected setter original, alias_of
 
     # The resource type that this one is a name for.
     protected def original : ResourceType
