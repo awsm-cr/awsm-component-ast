@@ -6,6 +6,10 @@ require "./awsm/component/abi/signature"
 require "./awsm/component/semver"
 require "./awsm/component/names"
 
+# WebAssembly in pure Crystal, made of the shards at https://github.com/awsm-cr.
+module Awsm
+end
+
 # The WebAssembly Component Model.
 #
 # This shard holds what the others build on:

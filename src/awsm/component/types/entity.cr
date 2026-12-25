@@ -22,6 +22,7 @@ module Awsm::Component::Types
       names.try { |names| @renamed.merge!(names) }
     end
 
+    # What replaces *type*, or *type* itself.
     def resource(type : ResourceType) : ResourceType
       return @resources.call(type) unless @keep_aliases
       names = [] of ResourceType
@@ -173,6 +174,7 @@ module Awsm::Component::Types
       found - @imported_resources - @defined_resources
     end
 
+    # Replaces resource types throughout.
     def substitute(resources : Substitution) : ComponentType
       ComponentType.new(
         @imports.transform_values { |entity| Types.substitute(entity, resources) },

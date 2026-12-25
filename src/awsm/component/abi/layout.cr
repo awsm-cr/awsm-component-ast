@@ -1,30 +1,28 @@
+# How component values are laid out in linear memory and passed as core values.
 module Awsm::Component::Abi
   MAX_FLAT_PARAMS       = 16
   MAX_FLAT_ASYNC_PARAMS =  4
   MAX_FLAT_RESULTS      =  1
 
-  # Rounds up to a multiple of `align`, which is a power of two.
-  #
   # :nodoc:
+  # Rounds up to a multiple of `align`, which is a power of two.
   def self.align_to(value : UInt64, align : UInt32) : UInt64
     (value + align - 1) & ~(align.to_u64 - 1)
   end
 
-  # Whether elements of this type may be copied within one instance.
-  #
   # :nodoc:
+  # Whether elements of this type may be copied within one instance.
   def self.none_or_number?(type : Types::ValueType?) : Bool
     return true unless type
     kind = type.as?(Types::PrimitiveType).try(&.kind)
     !(kind.nil? || kind.bool? || kind.char? || kind.string? || kind.error_context?)
   end
 
+  # :nodoc:
   # How values of a type are laid out in memory and as core values.
   #
   # Layouts form the same graph as the types they describe, with specialized
   # types reduced to records and variants.
-  #
-  # :nodoc:
   class Layout
     # Element sizes at or above this are rejected by validation.
     MAX_SIZE = 1_u64 << 28

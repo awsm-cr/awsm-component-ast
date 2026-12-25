@@ -47,6 +47,7 @@ module Awsm::Component::Types
 
   # Facts about everything reachable from a value type.
   @[Flags]
+  # Whether none apply.
   enum Traits : UInt8
     # Contains a `borrow`.
     Borrow

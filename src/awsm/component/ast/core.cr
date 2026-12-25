@@ -44,8 +44,10 @@ module Awsm::Component::AST
   # Type of a core import or export inside a core module type.
   alias CoreExternType = ::Awsm::AST::Import::Descriptor
 
+  # An import in a core module type.
   record CoreImportDecl, module_name : String, name : String, type : CoreExternType
 
+  # An export in a core module type.
   record CoreExportDecl, name : String, type : CoreExternType
 
   # An outer alias to a core type, relative to the enclosing scopes.

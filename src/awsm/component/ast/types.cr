@@ -25,22 +25,38 @@ module Awsm::Component::AST
   # A value type reference: a primitive, or an index into the type index space.
   alias ValType = Primitive | UInt32
 
+  # A field of a record or union, or a parameter of a function.
   record Field, name : String, type : ValType
+  # A case of a variant, which may carry a value.
   record Case, name : String, type : ValType?
 
+  # `(record (field ...)...)`.
   record RecordDef, fields : Array(Field)
+  # `(variant (case ...)...)`.
   record VariantDef, cases : Array(Case)
+  # `(list type)`, with a length if that is fixed.
   record ListDef, element : ValType, length : UInt32? = nil
+  # `(tuple type...)`.
   record TupleDef, types : Array(ValType)
+  # `(flags "label"...)`.
   record FlagsDef, labels : Array(String)
+  # `(enum "label"...)`.
   record EnumDef, labels : Array(String)
+  # `(option type)`.
   record OptionDef, type : ValType
+  # `(result type? (error type)?)`.
   record ResultDef, ok : ValType?, error : ValType?
+  # `(own resource)`: a handle that is passed on.
   record OwnDef, resource : UInt32
+  # `(borrow resource)`: a handle that is only lent for a call.
   record BorrowDef, resource : UInt32
+  # `(stream type?)`.
   record StreamDef, element : ValType?
+  # `(future type?)`.
   record FutureDef, element : ValType?
+  # `(map key value)`.
   record MapDef, key : ValType, value : ValType
+  # A union of record-like cases, by position.
   record UnionDef, cases : Array(Field)
 
   alias DefinedValType = Primitive | RecordDef | VariantDef | ListDef | TupleDef | FlagsDef | EnumDef |
@@ -58,11 +74,17 @@ module Awsm::Component::AST
   # `(eq index)` or an explicit type.
   record ValueBound, equal_to : UInt32?, type : ValType?
 
+  # The type of an imported or exported core module.
   record CoreModuleExtern, type_index : UInt32
+  # The type of an imported or exported function.
   record FuncExtern, type_index : UInt32
+  # The type of an imported or exported value.
   record ValueExtern, bound : ValueBound
+  # The bound of an imported or exported type.
   record TypeExtern, bound : TypeBound
+  # The type of an imported or exported component.
   record ComponentExtern, type_index : UInt32
+  # The type of an imported or exported instance.
   record InstanceExtern, type_index : UInt32
 
   # The type of an import or export.
@@ -76,12 +98,15 @@ module Awsm::Component::AST
     end
   end
 
+  # An import in a component type.
   record ImportDecl, name : ExternName, type : ExternType
+  # An export in a component or instance type.
   record ExportDecl, name : ExternName, type : ExternType
 
   # A `(component ...)` or `(instance ...)` type. Only component types may hold
   # `ImportDecl`s.
   class ScopeTypeDef
+    # Whether a type is that of a component or of an instance.
     enum Kind
       Component
       Instance

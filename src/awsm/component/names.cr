@@ -35,6 +35,7 @@ module Awsm::Component
     # A plain name: `label`, `[constructor]r`, `[method]r.f`, `[static]r.f` and
     # their `[get]`/`[set]` forms.
     record PlainName, text : String, kind : Kind, accessor : Accessor, resource : String?, label : String? do
+      # What kind of function a name declares.
       enum Kind
         Function
         Constructor
@@ -42,6 +43,7 @@ module Awsm::Component
         Static
       end
 
+      # Whether the function gets or sets a property.
       enum Accessor
         None
         Get

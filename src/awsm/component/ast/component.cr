@@ -16,7 +16,9 @@ module Awsm::Component::AST
   # Reference to a component-level or core definition.
   record SortIndex, sort : Sort | CoreSort, index : UInt32
 
+  # `(with "name" ...)`.
   record InstantiateArg, name : String, target : SortIndex
+  # A named export of an inline instance.
   record InlineExport, name : ExternName, target : SortIndex
 
   # `(instance (instantiate component args))`.
@@ -36,7 +38,9 @@ module Awsm::Component::AST
 
   alias Alias = ExportAlias | CoreExportAlias | OuterAlias
 
+  # `(import "name" ...)`.
   record Import, name : ExternName, type : ExternType
+  # `(export "name" ...)`, with the type it is given if that is stated.
   record Export, name : ExternName, target : SortIndex, type : ExternType?
 
   # `(start func args (result (value))*)`.
@@ -46,6 +50,7 @@ module Awsm::Component::AST
   # shape is only known once `type` is resolved.
   record ValueDef, type : ValType, encoded : Bytes
 
+  # A section with data for tools, without meaning for the component.
   record CustomSection, name : String, data : Bytes
 
   # A component: its definitions, in the order that defines its index spaces.

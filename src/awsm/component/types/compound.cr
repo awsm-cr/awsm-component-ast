@@ -1,12 +1,14 @@
 module Awsm::Component::Types
   # A named field, or a variant case with an optional payload.
   record Field, name : String, type : ValueType
+  # A case of a variant, which may carry a value.
   record Case, name : String, type : ValueType?
 
   # A value type that needs a name to be used across component boundaries.
   module Nominal
   end
 
+  # Named fields.
   class RecordType < ValueType
     include Nominal
 
@@ -40,6 +42,7 @@ module Awsm::Component::Types
     end
   end
 
+  # One of several named cases.
   class VariantType < ValueType
     include Nominal
 
@@ -134,6 +137,7 @@ module Awsm::Component::Types
     end
   end
 
+  # Values by key.
   class MapType < ValueType
     getter key : ValueType
     getter value : ValueType
@@ -161,6 +165,7 @@ module Awsm::Component::Types
     end
   end
 
+  # Values by position.
   class TupleType < ValueType
     getter types : Array(ValueType)
 
@@ -189,6 +194,7 @@ module Awsm::Component::Types
     end
   end
 
+  # Any combination of labels.
   class FlagsType < ValueType
     include Nominal
 
@@ -220,6 +226,7 @@ module Awsm::Component::Types
     end
   end
 
+  # One of several labels.
   class EnumType < ValueType
     include Nominal
 
@@ -248,6 +255,7 @@ module Awsm::Component::Types
     end
   end
 
+  # A value or nothing.
   class OptionType < ValueType
     getter type : ValueType
 
@@ -273,6 +281,7 @@ module Awsm::Component::Types
     end
   end
 
+  # Success or an error, each with or without a value.
   class ResultType < ValueType
     getter ok : ValueType?
     getter error : ValueType?
@@ -333,6 +342,7 @@ module Awsm::Component::Types
     end
   end
 
+  # A handle that is passed on.
   class OwnType < HandleType
     private def trait : Traits
       Traits::Own
@@ -343,6 +353,7 @@ module Awsm::Component::Types
     end
   end
 
+  # A handle that is only lent for a call.
   class BorrowType < HandleType
     private def trait : Traits
       Traits::Borrow
@@ -381,12 +392,14 @@ module Awsm::Component::Types
     end
   end
 
+  # The end of a stream of values.
   class StreamType < AsyncType
     def to_s(io : IO) : Nil
       describe(io, "stream")
     end
   end
 
+  # The end of a future, which delivers at most one value.
   class FutureType < AsyncType
     def to_s(io : IO) : Nil
       describe(io, "future")

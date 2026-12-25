@@ -1,8 +1,7 @@
 module Awsm::Component::Abi
+  # :nodoc:
   # The layouts of a function's parameters and result on one side of a call, and
   # the resulting core signature.
-  #
-  # :nodoc:
   class Signature
     getter params : Array(Layout)
     getter result : Layout?

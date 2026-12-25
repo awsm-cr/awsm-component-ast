@@ -1,4 +1,5 @@
 module Awsm::Component::AST
+  # How strings are encoded in linear memory.
   enum StringEncoding : UInt8
     UTF8        = 0
     UTF16       = 1
@@ -78,31 +79,45 @@ module Awsm::Component::AST
     FutureCancelWrite = 0x19
   end
 
+  # What a `CanonErrorContext` does.
   enum ErrorContextBuiltin : UInt8
     New          = 0x1c
     DebugMessage = 0x1d
   end
 
+  # What a `CanonWaitableSet` does.
   enum WaitableSetBuiltin : UInt8
     Wait = 0x20
     Poll = 0x21
   end
 
+  # A built-in without immediates.
   record CanonSimple, builtin : SimpleBuiltin
+  # A built-in that switches between, suspends or resumes threads.
   record CanonThread, builtin : ThreadBuiltin
+  # A built-in for a resource, stream or future type.
   record CanonTyped, builtin : TypedBuiltin, type_index : UInt32
+  # Reads or writes a stream or future.
   record CanonCopy, builtin : CopyBuiltin, type_index : UInt32, options : CanonOptions
+  # Cancels a read or write of a stream or future.
   record CanonCancel, builtin : CancelBuiltin, type_index : UInt32, async : Bool
+  # Creates or inspects an error context.
   record CanonErrorContext, builtin : ErrorContextBuiltin, options : CanonOptions
+  # Waits for or polls a set of waitables.
   record CanonWaitableSet, builtin : WaitableSetBuiltin, memory : UInt32
+  # `(canon subtask.cancel)`.
   record CanonSubtaskCancel, async : Bool
 
   # `context.get` or `context.set`.
   record CanonContext, set : Bool, type : ::Awsm::Types::ValueType, slot : UInt32
 
+  # `(canon thread.new-indirect)`: a thread that runs a function in a table.
   record CanonThreadNewIndirect, type_index : UInt32, table : UInt32
+  # `(canon thread.spawn-ref)`.
   record CanonThreadSpawnRef, shared : Bool, type_index : UInt32
+  # `(canon thread.spawn-indirect)`.
   record CanonThreadSpawnIndirect, shared : Bool, type_index : UInt32, table : UInt32
+  # `(canon thread.available-parallelism)`.
   record CanonThreadParallelism, shared : Bool
 
   # Canonical definitions that define a core function.
