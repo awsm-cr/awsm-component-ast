@@ -1,8 +1,5 @@
 # awsm-component-ast
 
-> [!WARNING]
-> **Experimental.** It does **not** yet handle real Component Model binaries or run components end to end. It is being rebuilt against the official test corpus.
-
 [![CI](https://github.com/awsm-cr/awsm-component-ast/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-component-ast/actions/workflows/ci.yml)
 
 Syntax tree, types and names of the **WebAssembly Component Model** in pure Crystal. The other component shards build on it; most programs want [`awsm-component-runtime`](https://github.com/awsm-cr/awsm-component-runtime) instead.
