@@ -11,12 +11,15 @@ module Awsm::Component::Types
     end
 
     # `value_types`, which compares by identity, gives replacements for value
-    # types; this is how named types keep their names.
-    def initialize(value_types : Hash(ValueType, ValueType), @resources : ResourceType -> ResourceType, *, @keep_aliases : Bool = false)
+    # types; this is how named types keep their names. `names` does the same for
+    # resource types that are other names for one, if aliases are kept.
+    def initialize(value_types : Hash(ValueType, ValueType), @resources : ResourceType -> ResourceType, *,
+                   @keep_aliases : Bool = false, names : Hash(ResourceType, ResourceType)? = nil)
       @everything = !value_types.empty?
       @value_types = value_types.dup.compare_by_identity
       @renamed = {} of ResourceType => ResourceType
       @renamed.compare_by_identity
+      names.try { |names| @renamed.merge!(names) }
     end
 
     def resource(type : ResourceType) : ResourceType
