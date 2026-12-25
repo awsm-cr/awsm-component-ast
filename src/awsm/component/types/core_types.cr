@@ -19,6 +19,17 @@ module Awsm::Component::Types
       end
     end
 
+    # Whether threads can use something of this type at the same time.
+    def shared? : Bool
+      case type = @type
+      in ::Awsm::AST::Import::FunctionImport then @types[type.type_idx].shared?
+      in ::Awsm::AST::Import::TagImport      then @types[type.tag_type.type_idx].shared?
+      in ::Awsm::AST::Import::GlobalImport   then type.global_type.shared?
+      in ::Awsm::AST::Import::TableImport    then type.table_type.shared?
+      in ::Awsm::AST::Import::MemoryImport   then type.mem_type.shared?
+      end
+    end
+
     # Whether something of this type can be used where `other` is expected. The
     # types of both must have been resolved by the same registry.
     def matches?(other : CoreEntity) : Bool
