@@ -8,6 +8,7 @@ Syntax tree, types and names of the **WebAssembly Component Model** in pure Crys
 dependencies:
   awsm-component-ast:
     github: awsm-cr/awsm-component-ast
+    version: ~> 0.1.0
 ```
 
 ## Contents
