@@ -46,6 +46,11 @@ module Awsm::Component::Types
     end
 
     # :nodoc:
+    def replaced?(type : ValueType) : Bool
+      @value_types.has_key?(type)
+    end
+
+    # :nodoc:
     # Yields to rebuild a type that was not replaced yet.
     def value_type(type : ValueType, & : -> ValueType) : ValueType
       @value_types[type]? || begin
@@ -86,7 +91,10 @@ module Awsm::Component::Types
   class ValueEntity
     getter type : ValueType
 
-    def initialize(@type : ValueType)
+    # Index of the value that it has to be equal to, if any, where it is declared.
+    getter equal_to : UInt32?
+
+    def initialize(@type : ValueType, @equal_to : UInt32? = nil)
     end
   end
 
@@ -200,7 +208,7 @@ module Awsm::Component::Types
     case entity
     in CoreModuleType              then entity
     in FuncType                    then entity.substitute(resources)
-    in ValueEntity                 then ValueEntity.new(entity.type.substitute(resources))
+    in ValueEntity                 then ValueEntity.new(entity.type.substitute(resources), entity.equal_to)
     in InstanceType, ComponentType then entity.substitute(resources)
     in TypeEntity
       type = entity.type

@@ -88,4 +88,37 @@ private class TypeSpace
     renamed.alias_of.should be(replacement)
     result.export_names["file"].external_id.should eq("x")
   end
+
+  it "replaces what a type with any number of names refers to" do
+    file = T::ResourceType.new("file")
+    named = handle = T::OwnType.new(file).as(T::ValueType)
+    200_000.times { named = named.renamed }
+    replacement = T::ResourceType.new("new")
+    substitution = T::Substitution.new { |resource| resource == file ? replacement : resource }
+    result = named.substitute(substitution)
+    result.should eq T::OwnType.new(replacement)
+    names = 0
+    while original = result.alias_of
+      result = original
+      names += 1
+    end
+    names.should eq 200_000
+    result.should be handle.substitute(substitution)
+  end
+
+  {3, 40_000}.each do |count|
+    it "finds each of #{count} cases by name" do
+      names = Array.new(count) { |i| "case#{i}" }
+      types = {
+        T::EnumType.new(names),
+        T::VariantType.new(names.map { |name| T::Case.new(name, nil) }),
+        T::UnionType.new(names.map { |name| T::Field.new(name, T::U8.as(T::ValueType)) }),
+      }
+      types.each do |type|
+        type = type.as(T::Cases)
+        names.each_with_index { |name, i| type.case_index(name).should eq i }
+        type.case_index("case").should be_nil
+      end
+    end
+  end
 end

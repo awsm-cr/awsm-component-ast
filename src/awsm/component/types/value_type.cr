@@ -129,11 +129,25 @@ module Awsm::Component::Types
     # Replaces resource types throughout.
     def substitute(resources : Substitution) : ValueType
       return self unless resources.affects?(traits)
+      # A type can have any number of names, the first of which has to be replaced
+      # first.
+      names = [] of ValueType
+      type = self.as(ValueType?)
+      while type && !resources.replaced?(type)
+        names << type
+        type = type.alias_of
+      end
+      names.reverse_each(&.replace(resources))
+      replace(resources)
+    end
+
+    # Replaces resource types in this type, after it was done in `alias_of`.
+    protected def replace(resources : Substitution) : ValueType
       resources.value_type(self) do
         rebuilt = map_children(resources)
         next rebuilt unless original = @alias_of
         rebuilt = rebuilt.dup if rebuilt.same?(self)
-        rebuilt.alias_of = original.substitute(resources)
+        rebuilt.alias_of = resources.value_type(original) { original }
         rebuilt
       end
     end

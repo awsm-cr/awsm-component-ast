@@ -8,6 +8,39 @@ module Awsm::Component::Types
   module Nominal
   end
 
+  # Types whose values are one of several named cases.
+  module Cases
+    # From how many cases on a table is worth it.
+    private TABLE_SIZE = 16
+
+    # Numbers of the cases if there are many: guests can pass lists with millions of
+    # values that each have to be found.
+    @case_numbers : Hash(String, Int32)?
+
+    # The number of the case with that name, if there is one.
+    #
+    # ```
+    # Awsm::Component::Types::EnumType.new(["red", "green"]).case_index("green") # => 1
+    # ```
+    def case_index(name : String) : Int32?
+      if numbers = @case_numbers
+        numbers[name]?
+      else
+        find_case(name)
+      end
+    end
+
+    private abstract def find_case(name : String) : Int32?
+
+    # Has to happen before threads share the type.
+    private def number_cases(count : Int32, & : Int32 -> String) : Nil
+      return if count < TABLE_SIZE
+      numbers = Hash(String, Int32).new(initial_capacity: count)
+      count.times { |i| numbers.put_if_absent(yield(i), i) }
+      @case_numbers = numbers
+    end
+  end
+
   # Named fields.
   class RecordType < ValueType
     include Nominal
@@ -45,12 +78,18 @@ module Awsm::Component::Types
   # One of several named cases.
   class VariantType < ValueType
     include Nominal
+    include Cases
 
     getter cases : Array(Case)
 
     def initialize(@cases : Array(Case))
       raise ::Awsm::Error::ValidationError.new("variant type must have at least one case") if @cases.empty?
       summarize
+      number_cases(@cases.size) { |i| @cases[i].name }
+    end
+
+    private def find_case(name : String) : Int32?
+      @cases.index { |item| item.name == name }
     end
 
     def each_child(& : ValueType ->) : Nil
@@ -79,12 +118,18 @@ module Awsm::Component::Types
   # A variant whose cases are distinguishable by the type of their payload.
   class UnionType < ValueType
     include Nominal
+    include Cases
 
     getter cases : Array(Field)
 
     def initialize(@cases : Array(Field))
       raise ::Awsm::Error::ValidationError.new("union type must have at least one case") if @cases.empty?
       summarize
+      number_cases(@cases.size) { |i| @cases[i].name }
+    end
+
+    private def find_case(name : String) : Int32?
+      @cases.index { |item| item.name == name }
     end
 
     def each_child(& : ValueType ->) : Nil
@@ -229,11 +274,17 @@ module Awsm::Component::Types
   # One of several labels.
   class EnumType < ValueType
     include Nominal
+    include Cases
 
     getter labels : Array(String)
 
     def initialize(@labels : Array(String))
       raise ::Awsm::Error::ValidationError.new("enum type must have at least one variant") if @labels.empty?
+      number_cases(@labels.size) { |i| @labels[i] }
+    end
+
+    private def find_case(name : String) : Int32?
+      @labels.index(name)
     end
 
     def each_child(& : ValueType ->) : Nil
