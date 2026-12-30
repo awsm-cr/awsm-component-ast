@@ -46,6 +46,20 @@ describe Awsm::Component::Names do
     key.call("a:b/c@0.3.0-rc.1").should eq("a:b/c@0.3.0-rc.1")
     key.call("a:b/c").should eq("a:b/c")
   end
+
+  it "finds the newest compatible version" do
+    names = %w(a:b/c@0.2.1 a:b/c@0.2.9 a:b/c@0.2.3 a:b/c@0.3.0 a:b/cd@0.2.10 a:b/c a:b/c@x x:b/c@0.2.11 plain a)
+    definitions = names.to_h { |name| {name, name} }
+    find = ->(name : String) { Names.find_compatible(definitions, name) }
+    find.call("a:b/c@0.2.0").should eq("a:b/c@0.2.9")
+    find.call("a:b/c@0.2.12").should eq("a:b/c@0.2.9")
+    find.call("a:b/c@0.2").should eq("a:b/c@0.2.9")
+    find.call("a:b/c@0.3.4").should eq("a:b/c@0.3.0")
+    find.call("a:b/cd@0.2.0").should eq("a:b/cd@0.2.10")
+    find.call("a:b/c@0.4.0").should be_nil
+    find.call("a:b/c").should be_nil
+    find.call("plain").should be_nil
+  end
 end
 
 describe Awsm::Component::Semver do

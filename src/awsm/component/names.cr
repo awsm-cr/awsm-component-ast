@@ -137,7 +137,10 @@ module Awsm::Component
       return nil unless wanted && wanted.version
       best = nil
       best_version = nil
+      path = wanted.path
       definitions.each do |candidate_name, definition|
+        # Most names are of something else. Parsing them all would take much longer.
+        next unless candidate_name.byte_at?(path.bytesize) == '@'.ord && candidate_name.starts_with?(path)
         candidate = parse(candidate_name).as?(InterfaceName)
         next unless candidate && candidate.version && candidate.key == wanted.key
         version = candidate.version.try { |text| Semver.parse(text) }
