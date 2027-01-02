@@ -5,9 +5,13 @@ module Awsm::Component::AST
   # A variant, union, enum, option or result literal: the case index, and the
   # payload if that case has one.
   class LiteralCase
+    # Zero-based index of the selected case.
     getter index : UInt32
+
+    # Optional payload value carried by the case.
     getter payload : Literal?
 
+    # Creates a case literal for *index* with an optional *payload*.
     def initialize(@index : UInt32, @payload : Literal? = nil)
     end
 

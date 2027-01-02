@@ -7,12 +7,13 @@ module Awsm::Component
   # name.key     # => "wasi:http/types@0.2"
   # ```
   module Names
-    # Whether the string is a valid kebab-case `label`.
+    # Returns whether *name* is a valid kebab-case `label`.
     def self.label?(name : String) : Bool
       return false unless name.ascii_only? && !name.empty? && name.byte_at(0).unsafe_chr.ascii_letter?
       name.split('-').all? { |fragment| fragment?(fragment) }
     end
 
+    # Returns whether *text* is a valid single-case alphanumeric kebab-case fragment.
     private def self.fragment?(text : String) : Bool
       return false if text.empty?
       lower = upper = false
@@ -86,15 +87,23 @@ module Awsm::Component
       end
     end
 
+    # A parsed component import or export name.
     alias Name = PlainName | InterfaceName
 
-    # Parses an import or export name; nil when it is malformed.
+    # Parses an import or export name from *text*, returning `nil` when it is malformed.
+    #
+    # ```
+    # Awsm::Component::Names.parse("[method]file.read").as(Awsm::Component::Names::PlainName).resource     # => "file"
+    # Awsm::Component::Names.parse("wasi:io/streams@0.2.0").as(Awsm::Component::Names::InterfaceName).path # => "wasi:io/streams"
+    # ```
     def self.parse(text : String) : Name?
       return nil unless text.ascii_only?
       return parse_interface(text) if text.includes?(':')
       parse_plain(text)
     end
 
+    # Parses a non-interface name (plain label or `[constructor]`/`[method]`/`[static]`
+    # with optional `[get]`/`[set]` accessor) from *text*.
     private def self.parse_plain(text : String) : PlainName?
       rest = text
       kind = PlainName::Kind::Function
@@ -120,6 +129,7 @@ module Awsm::Component
       PlainName.new(text, kind, accessor, resource, label)
     end
 
+    # Parses a `namespace:package/interface(@version)?` name from *text*.
     private def self.parse_interface(text : String) : InterfaceName?
       path, at, version = text.partition('@')
       return nil if !at.empty? && !(Semver.valid?(version) || Semver.canonical?(version))
@@ -131,7 +141,13 @@ module Awsm::Component
       InterfaceName.new(text, path, at.empty? ? nil : version)
     end
 
-    # The value for the newest semver-compatible version of an interface name.
+    # Finds the value in *definitions* for the newest semver-compatible version
+    # of the interface *name*, or returns `nil` if none matches.
+    #
+    # ```
+    # defs = {"wasi:io/poll@0.2.0" => :old, "wasi:io/poll@0.2.3" => :new}
+    # Awsm::Component::Names.find_compatible(defs, "wasi:io/poll@0.2.1") # => :new
+    # ```
     def self.find_compatible(definitions : Hash(String, T), name : String) : T? forall T
       wanted = parse(name).as?(InterfaceName)
       return nil unless wanted && wanted.version

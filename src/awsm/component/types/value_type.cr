@@ -1,6 +1,12 @@
 module Awsm::Component::Types
   # Nominal identity of a resource. Two resource types are equal only when one is
   # the other, possibly under a new name.
+  #
+  # ```
+  # file = Awsm::Component::Types::ResourceType.new("file")
+  # exported = file.renamed("open-file")
+  # file == exported # => true
+  # ```
   class ResourceType
     # Name used in error messages.
     getter name : String
@@ -14,10 +20,11 @@ module Awsm::Component::Types
 
     @original : ResourceType?
 
+    # Creates a new distinct resource type with *name* and core representation *rep*.
     def initialize(@name : String = "resource", @rep : ::Awsm::Types::ValueType = ::Awsm::Types::ValueType::I32)
     end
 
-    # The same resource under a new name, as introduced by exporting it.
+    # The same resource under a new *name*, as introduced by exporting it.
     def renamed(name : String) : ResourceType
       copy = ResourceType.new(name, @rep)
       copy.original = original
@@ -25,6 +32,7 @@ module Awsm::Component::Types
       copy
     end
 
+    # Sets the underlying original resource type or direct alias target.
     protected setter original, alias_of
 
     # The resource type that this one is a name for.
@@ -32,22 +40,25 @@ module Awsm::Component::Types
       @original || self
     end
 
+    # Returns whether this resource type and *other* refer to the same underlying
+    # resource identity.
     def ==(other : ResourceType) : Bool
       original.same?(other.original)
     end
 
+    # Hashes this resource type by its underlying `#original` object identity.
     def hash(hasher)
       original.object_id.hash(hasher)
     end
 
+    # Appends `#name` to *io*.
     def to_s(io : IO) : Nil
       io << @name
     end
   end
 
-  # Facts about everything reachable from a value type.
+  # Facts about everything reachable from a value type (`None` when none apply).
   @[Flags]
-  # Whether none apply.
   enum Traits : UInt8
     # Contains a `borrow`.
     Borrow
@@ -70,8 +81,11 @@ module Awsm::Component::Types
   # whose expansion is enormous. `MAX_WEIGHT` and `MAX_DEPTH` bound that
   # expansion, which keeps every traversal of a type bounded.
   abstract class ValueType
+    # Maximum permitted expanded node count (`#weight`) for a value type.
     MAX_WEIGHT = 1_000_000
-    MAX_DEPTH  =       100
+
+    # Maximum permitted nesting depth (`#depth`) for a value type.
+    MAX_DEPTH = 100
 
     # Number of nodes in the expanded type.
     getter weight : Int32 = 1
@@ -79,6 +93,7 @@ module Awsm::Component::Types
     # Nesting depth of the expanded type.
     getter depth : Int32 = 1
 
+    # Summary of traits reachable from this type.
     getter traits : Traits = Traits::None
 
     # The type that this type became another name for when it was imported or
@@ -92,17 +107,19 @@ module Awsm::Component::Types
       copy
     end
 
+    # Records the type that this renamed copy aliases.
     protected setter alias_of
 
     # Calls the block for each directly nested type.
     abstract def each_child(& : ValueType ->) : Nil
 
-    # Rebuilds this type with each directly nested type replaced.
+    # Rebuilds this type with each directly nested type replaced using *resources*.
     protected abstract def map_children(resources : Substitution) : ValueType
 
     # Structural equality, except that resources compare by identity.
     abstract def ==(other : ValueType) : Bool
 
+    # Short-circuits `#==` by checking object identity, runtime *type*, and `#weight`.
     private macro compare_with(other, type)
       return true if same?({{ other }})
       return false unless {{ other }}.is_a?({{ type }}) && weight == {{ other }}.weight
@@ -158,6 +175,7 @@ module Awsm::Component::Types
       each_child(&.each_resource(&block))
     end
 
+    # Appends the same human-readable representation as `#to_s` to *io*.
     def inspect(io : IO) : Nil
       to_s(io)
     end
@@ -165,24 +183,30 @@ module Awsm::Component::Types
 
   # A type without nested types.
   class PrimitiveType < ValueType
+    # The primitive kind represented by this type.
     getter kind : AST::Primitive
 
+    # Creates a primitive value type for *kind*.
     def initialize(@kind : AST::Primitive)
       @traits = Traits::ErrorContext if @kind.error_context?
       @traits = Traits::Pointer if @kind.string?
     end
 
+    # Yields nothing, since primitive types have no nested types.
     def each_child(& : ValueType ->) : Nil
     end
 
+    # Returns `self`, since primitive types contain no resources.
     protected def map_children(resources) : ValueType
       self
     end
 
+    # Returns whether *other* is a `PrimitiveType` with the same `#kind`.
     def ==(other : ValueType) : Bool
       other.is_a?(PrimitiveType) && other.kind == @kind
     end
 
+    # Appends the WIT label of `#kind` to *io*.
     def to_s(io : IO) : Nil
       io << @kind.label
     end

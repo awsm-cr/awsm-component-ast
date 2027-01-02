@@ -59,6 +59,7 @@ module Awsm::Component::AST
   # A union of record-like cases, by position.
   record UnionDef, cases : Array(Field)
 
+  # Any component value type definition in the syntax tree.
   alias DefinedValType = Primitive | RecordDef | VariantDef | ListDef | TupleDef | FlagsDef | EnumDef |
                          OptionDef | ResultDef | OwnDef | BorrowDef | StreamDef | FutureDef | MapDef | UnionDef
 
@@ -112,17 +113,23 @@ module Awsm::Component::AST
       Instance
     end
 
+    # Whether this scope type describes a component or an instance.
     getter kind : Kind
+
+    # Declarations contained in this scope type, in order.
     getter declarations : Array(Declaration)
 
+    # Creates a scope type definition of *kind* with *declarations*.
     def initialize(@kind : Kind, @declarations : Array(Declaration))
     end
   end
 
+  # Any type body that can appear inside a `TypeDef`.
   alias TypeDefinition = DefinedValType | FuncTypeDef | ResourceTypeDef | ScopeTypeDef
 
   # `(type ...)`.
   record TypeDef, type : TypeDefinition
 
+  # A declaration inside a `ScopeTypeDef`.
   alias Declaration = CoreTypeDef | TypeDef | Alias | ImportDecl | ExportDecl
 end
