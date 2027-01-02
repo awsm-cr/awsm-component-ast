@@ -28,6 +28,7 @@ module Awsm::Component
       # Compares two pre-release identifiers *left* and *right* according to
       # SemVer precedence rules (numeric identifiers compare numerically and
       # sort before non-numeric identifiers).
+
       private def compare_identifiers(left : String, right : String) : Int32
         numeric = {left, right}.map(&.each_char.all?(&.ascii_number?))
         case numeric
