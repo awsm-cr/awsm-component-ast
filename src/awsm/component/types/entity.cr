@@ -1,6 +1,14 @@
 module Awsm::Component::Types
   # Replaces types by others. One substitution maps the same input to the same
   # object, so types that were shared stay shared.
+  #
+  # ```
+  # old_res = Awsm::Component::Types::ResourceType.new("r")
+  # new_res = Awsm::Component::Types::ResourceType.new("r")
+  # sub = Awsm::Component::Types::Substitution.new { |r| r == old_res ? new_res : r }
+  # replaced = Awsm::Component::Types::OwnType.new(old_res).substitute(sub)
+  # replaced == Awsm::Component::Types::OwnType.new(new_res) # => true
+  # ```
   class Substitution
     # The block returns the replacement for a resource type, or the type itself.
     #
@@ -46,12 +54,14 @@ module Awsm::Component::Types
     end
 
     # :nodoc:
+    # Returns whether *type* already has a cached replacement in this substitution.
     def replaced?(type : ValueType) : Bool
       @value_types.has_key?(type)
     end
 
     # :nodoc:
-    # Yields to rebuild a type that was not replaced yet.
+    # Yields to rebuild *type* when it has not been replaced yet, reusing *type*
+    # if all of its direct children are identical by object identity.
     def value_type(type : ValueType, & : -> ValueType) : ValueType
       @value_types[type]? || begin
         rebuilt = yield
@@ -59,6 +69,8 @@ module Awsm::Component::Types
       end
     end
 
+    # Returns whether *rebuilt* has the exact same direct child objects and
+    # `alias_of` identity as *type*.
     private def same_children?(type : ValueType, rebuilt : ValueType) : Bool
       return true if type.same?(rebuilt)
       return false if type.is_a?(HandleType) || !type.alias_of.same?(rebuilt.alias_of)
@@ -81,19 +93,23 @@ module Awsm::Component::Types
 
   # A type exported or imported under a name.
   class TypeEntity
+    # The underlying exported or imported type.
     getter type : AnyType
 
+    # Creates a type entity wrapping *type*.
     def initialize(@type : AnyType)
     end
   end
 
   # A value import or export.
   class ValueEntity
+    # The resolved value type of the imported or exported value.
     getter type : ValueType
 
     # Index of the value that it has to be equal to, if any, where it is declared.
     getter equal_to : UInt32?
 
+    # Creates a value entity with *type* and an optional *equal_to* value index bound.
     def initialize(@type : ValueType, @equal_to : UInt32? = nil)
     end
   end
@@ -102,11 +118,14 @@ module Awsm::Component::Types
   class CoreModuleType
     # Imports in order; names may repeat.
     getter imports : Array({String, String, CoreEntity})
+
+    # Named exports of the core module.
     getter exports : Hash(String, CoreEntity)
 
     # The type index space of the module.
     getter types : ::Awsm::Types::ResolvedTypes
 
+    # Creates a core module type from its *imports*, *exports*, and resolved *types*.
     def initialize(@imports : Array({String, String, CoreEntity}), @exports : Hash(String, CoreEntity), @types : ::Awsm::Types::ResolvedTypes)
     end
   end
@@ -114,15 +133,20 @@ module Awsm::Component::Types
   # A core import or export type, together with the type index space that its
   # indices refer to.
   class CoreEntity
+    # The core import or export descriptor.
     getter type : AST::CoreExternType
+
+    # The resolved core type index space referenced by `#type`.
     getter types : ::Awsm::Types::ResolvedTypes
 
+    # Creates a core entity pairing *type* with its resolved *types* space.
     def initialize(@type : AST::CoreExternType, @types : ::Awsm::Types::ResolvedTypes)
     end
   end
 
   # An instance, by its named exports.
   class InstanceType
+    # Named exports of the instance.
     getter exports : Hash(String, Entity)
 
     # Resource types that are fresh in every instance of this type.
@@ -134,6 +158,8 @@ module Awsm::Component::Types
     # Number of nodes in the expanded type.
     getter weight : Int32
 
+    # Creates an instance type with *exports*, *defined_resources*, and
+    # attributed *export_names*.
     def initialize(@exports = {} of String => Entity, @defined_resources = [] of ResourceType, @export_names = {} of String => AST::ExternName)
       @weight = Types.weigh(@exports.each_value)
     end
@@ -143,7 +169,7 @@ module Awsm::Component::Types
       @exports.each_value.reduce(Set(ResourceType).new) { |set, entity| set.concat(Types.free_resources(entity)) } - @defined_resources
     end
 
-    # Replaces resource types throughout.
+    # Replaces resource types throughout using *resources*.
     def substitute(resources : Substitution) : InstanceType
       InstanceType.new(@exports.transform_values { |entity| Types.substitute(entity, resources) }, @defined_resources.map { |type| resources.resource(type) }, @export_names)
     end
@@ -151,7 +177,10 @@ module Awsm::Component::Types
 
   # A component, by its named imports and exports.
   class ComponentType
+    # Named imports expected by the component.
     getter imports : Hash(String, Entity)
+
+    # Named exports provided by the component.
     getter exports : Hash(String, Entity)
 
     # Resource types that instantiation replaces by those supplied for imports.
@@ -169,6 +198,8 @@ module Awsm::Component::Types
     # Number of nodes in the expanded type.
     getter weight : Int32
 
+    # Creates a component type with *imports*, *exports*, *imported_resources*,
+    # *defined_resources*, and attributed *import_names* and *export_names*.
     def initialize(@imports = {} of String => Entity, @exports = {} of String => Entity, @imported_resources = [] of ResourceType, @defined_resources = [] of ResourceType,
                    @import_names = {} of String => AST::ExternName, @export_names = {} of String => AST::ExternName)
       @weight = Types.weigh(@imports.each_value) + Types.weigh(@exports.each_value)
@@ -247,6 +278,8 @@ module Awsm::Component::Types
   end
 
   # :nodoc:
+  # Sums the expanded weights of *entities* and validates that the total does
+  # not exceed `ValueType::MAX_WEIGHT`.
   def self.weigh(entities : Iterator(Entity)) : Int32
     total = entities.sum(0_i64) { |entity| weight(entity) }
     check_weight(total)
@@ -254,6 +287,7 @@ module Awsm::Component::Types
   end
 
   # :nodoc:
+  # Raises `Awsm::Error::ValidationError` if *total* exceeds `ValueType::MAX_WEIGHT`.
   def self.check_weight(total : Int) : Nil
     raise ::Awsm::Error::ValidationError.new("effective type size exceeds the limit of #{ValueType::MAX_WEIGHT}") if total > ValueType::MAX_WEIGHT
   end

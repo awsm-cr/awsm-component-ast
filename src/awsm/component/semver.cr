@@ -1,11 +1,18 @@
 module Awsm::Component
   # Semantic versions as they occur in interface names.
+  #
+  # ```
+  # v = Awsm::Component::Semver.parse("0.2.6").not_nil!
+  # v.minor                                # => 2_u64
+  # Awsm::Component::Semver.split("0.2.6") # => {"0.2", ".6"}
+  # ```
   module Semver
     # A version split into its precedence-relevant parts.
     record Version, major : UInt64, minor : UInt64, patch : UInt64, pre : Array(String) do
       include Comparable(Version)
 
-      # Semantic version precedence; build metadata does not take part.
+      # Compares this version with *other* using semantic version precedence;
+      # build metadata does not take part.
       def <=>(other : Version) : Int32
         order = {major, minor, patch} <=> {other.major, other.minor, other.patch}
         return order unless order == 0
@@ -18,6 +25,10 @@ module Awsm::Component
         pre.size <=> other.pre.size
       end
 
+      # Compares two pre-release identifiers *left* and *right* according to
+      # SemVer precedence rules (numeric identifiers compare numerically and
+      # sort before non-numeric identifiers).
+
       private def compare_identifiers(left : String, right : String) : Int32
         numeric = {left, right}.map(&.each_char.all?(&.ascii_number?))
         case numeric
@@ -29,7 +40,8 @@ module Awsm::Component
       end
     end
 
-    # Parses a full `major.minor.patch(-pre)?(+build)?` version.
+    # Parses a full `major.minor.patch(-pre)?(+build)?` version from *text*,
+    # returning `nil` if invalid.
     def self.parse(text : String) : Version?
       core, plus, build = text.partition('+')
       return nil if !plus.empty? && !build.split('.').all? { |part| identifier?(part) }
@@ -43,12 +55,13 @@ module Awsm::Component
       Version.new(major, minor, patch, pre_parts)
     end
 
+    # Returns whether *text* is a valid semantic version string.
     def self.valid?(text : String) : Bool
       !parse(text).nil?
     end
 
-    # Splits a valid version into its compatibility track and the remainder:
-    # `0.2.6` becomes `{"0.2", ".6"}`.
+    # Splits a valid version *text* into its compatibility track and the
+    # remainder: `"0.2.6"` becomes `{"0.2", ".6"}`.
     def self.split(text : String) : {String, String}
       version = parse(text)
       return {text, ""} unless version
@@ -62,7 +75,8 @@ module Awsm::Component
       {track, text.lchop(track)}
     end
 
-    # Whether the text is a compatibility track such as `1`, `0.2` or `0.0.1`.
+    # Returns whether *text* is a compatibility track such as `"1"`, `"0.2"`,
+    # `"0.0.1"`, or a pre-release version without build metadata.
     def self.canonical?(text : String) : Bool
       return true if text.matches?(/\A([1-9][0-9]*|0\.[1-9][0-9]*|0\.0\.(0|[1-9][0-9]*))\z/)
       return false if text.includes?('+')
@@ -70,15 +84,20 @@ module Awsm::Component
       !version.nil? && !version.pre.empty?
     end
 
+    # Parses a non-negative integer version component from *text* without
+    # leading zeros, or returns `nil`.
     private def self.number(text : String) : UInt64?
       return nil unless numeric?(text) && !(text.size > 1 && text.starts_with?('0'))
       text.to_u64?
     end
 
+    # Returns whether *text* is a non-empty sequence of ASCII digits.
     private def self.numeric?(text : String) : Bool
       !text.empty? && text.each_char.all?(&.ascii_number?)
     end
 
+    # Returns whether *text* is a non-empty SemVer identifier (ASCII
+    # alphanumerics and hyphens).
     private def self.identifier?(text : String) : Bool
       !text.empty? && text.each_char.all? { |char| char.ascii_alphanumeric? || char == '-' }
     end

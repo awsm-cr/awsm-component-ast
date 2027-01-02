@@ -4,7 +4,12 @@ module Awsm::Component::Types
   # Includers provide `#value_type_at` and `#resource_type_at`, which must raise
   # an `Awsm::Error::Base` for an index that is out of range or of another kind.
   module Resolver
+    # Returns the resolved `ValueType` at *index* in the type index space.
+    # Raises `Awsm::Error::Base` if *index* is out of range or not a value type.
     abstract def value_type_at(index : UInt32) : ValueType
+
+    # Returns the resolved `ResourceType` at *index* in the type index space.
+    # Raises `Awsm::Error::Base` if *index* is out of range or not a resource type.
     abstract def resource_type_at(index : UInt32) : ResourceType
 
     # Resolves a value type reference.
@@ -42,6 +47,7 @@ module Awsm::Component::Types
       FuncType.new(resolve(definition.params), resolve(definition.result), definition.async)
     end
 
+    # Resolves an array of AST *fields* into resolved `Field` values.
     private def resolve(fields : Array(AST::Field)) : Array(Field)
       fields.map { |field| Field.new(field.name, resolve(field.type)) }
     end

@@ -36,6 +36,7 @@ module Awsm::Component::AST
   # `(alias outer count index)`.
   record OuterAlias, sort : Sort | CoreSort, count : UInt32, index : UInt32
 
+  # Any component-level or core alias definition.
   alias Alias = ExportAlias | CoreExportAlias | OuterAlias
 
   # `(import "name" ...)`.
@@ -54,13 +55,21 @@ module Awsm::Component::AST
   record CustomSection, name : String, data : Bytes
 
   # A component: its definitions, in the order that defines its index spaces.
+  #
+  # ```
+  # component = Awsm::Component::AST::Component.new
+  # component << Awsm::Component::AST::CustomSection.new("name", Bytes.empty)
+  # component.definitions.size # => 1
+  # ```
   class Component
+    # Definitions belonging to this component, in binary order.
     getter definitions : Array(Definition)
 
+    # Creates a component with the given *definitions*.
     def initialize(@definitions = [] of Definition)
     end
 
-    # Appends a definition.
+    # Appends *definition* to `#definitions` and returns `self`.
     def <<(definition : Definition) : self
       @definitions << definition
       self
@@ -77,6 +86,7 @@ module Awsm::Component::AST
     end
   end
 
+  # Any top-level definition that may appear in a `Component`.
   alias Definition = CustomSection | CoreModule | CoreInstantiate | CoreInlineInstance | CoreTypeDef | Component |
                      Instantiate | InlineInstance | Alias | TypeDef | CanonLift | CoreFuncCanon | Start | Import |
                      Export | ValueDef

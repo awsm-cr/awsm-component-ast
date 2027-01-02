@@ -19,12 +19,16 @@ module Awsm::Component::AST
   # Reference to a core definition by sort and index.
   record CoreSortIndex, sort : CoreSort, index : UInt32
 
-  # A core module embedded in a component. `bytes` is the exact original binary,
-  # `module` its decoded form.
+  # A core module embedded in a component. `#bytes` is the exact original binary,
+  # `#module` its decoded form.
   class CoreModule
+    # Exact original binary encoding of the core module.
     getter bytes : Bytes
+
+    # Decoded core WebAssembly module AST.
     getter module : ::Awsm::AST::Module
 
+    # Creates a `CoreModule` wrapping its raw *bytes* and decoded *module*.
     def initialize(@bytes : Bytes, @module : ::Awsm::AST::Module)
     end
   end
@@ -56,6 +60,7 @@ module Awsm::Component::AST
   # A group of possibly mutually recursive core types.
   record CoreRecGroup, types : Array(::Awsm::Types::SubType)
 
+  # A declaration inside a `CoreModuleType`.
   alias CoreModuleDecl = CoreImportDecl | CoreExportDecl | CoreTypeAlias | CoreRecGroup
 
   # `(core type (module ...))`.

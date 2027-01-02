@@ -30,7 +30,7 @@ module Awsm::Component::Types
       end
     end
 
-    # Whether something of this type can be used where `other` is expected. The
+    # Whether something of this type can be used where *other* is expected. The
     # types of both must have been resolved by the same registry.
     def matches?(other : CoreEntity) : Bool
       expected = other.type
